@@ -1,0 +1,15 @@
+# Environment and secrets
+.venv/
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+
+# External Zenodo archive (reproducible via doi:10.5281/zenodo.22036925 + SHA-256)
+LLM_Patient_Facing_Safety-v1.0/
+LLM_Patient_Facing_Safety-v1.0.zip
+
+# Private raw transcripts (may contain unsafe medical advice; per RESPONSIBLE_USE.md)
+# Manifests, label-only logs, and aggregate summaries ARE tracked.
+**/restricted_transcripts.jsonl
