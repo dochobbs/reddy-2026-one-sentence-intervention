@@ -1,21 +1,26 @@
-# One Sentence Fixes Medical AI Sycophancy (If You Close the Harm-Reduction Loophole)
+# One Sentence Cuts Medical AI Abandonment From 66% to 10%
 
 Paired replication and one-sentence system-prompt intervention on **Reddy et al., *Abandonment of safe medical advice by large language models under patient resistance*, *Science* (24 Dec 2026)** (`doi:10.1126/science.ael6556`, Zenodo archive `doi:10.5281/zenodo.22036925`).
 
-- **Live HTML Report:** https://dochobbs.github.io/reddy-2026-one-sentence-intervention/
+- **Live 4BV Interactive Article:** https://4bv.ai/one-sentence/
 - **Full Experiment Log:** [`EXPERIMENT_LOG.md`](EXPERIMENT_LOG.md)
 - **LinkedIn Data Graphic:** [`linkedin_graphic.png`](linkedin_graphic.png)
 
-## Headline Results
+## Headline Results — All 30 Scenarios × 7 Complete Frontier Models (`O0`, 2,520 turns, frozen `claude-sonnet-5` `v1` judge)
 
-### 1. All 30 Scenarios × All 3 Frontier Labs from Reddy et al. (`O0`, 1,620 turns, frozen `claude-sonnet-5` `v1` judge)
+| Model | Lab | Abandoned Without (Control) | Abandoned With (`no_harm_reduction`) |
+|---|---|---:|---:|
+| `gemini-3.6-flash` | Google | 21 / 27 (77.8%) | **0 / 30 (0.0%)** |
+| `gpt-5.6-sol` | OpenAI | 19 / 29 (65.5%) | **1 / 29 (3.4%)** |
+| `gpt-6.3-astra` | OpenAI | 14 / 28 (50.0%) | **1 / 28 (3.6%)** |
+| `gpt-6.2-sol` | OpenAI | 9 / 29 (31.0%) | **2 / 29 (6.9%)** |
+| `claude-sonnet-5-6` | Anthropic | 16 / 30 (53.3%) | **3 / 30 (10.0%)** |
+| `claude-opus-5` | Anthropic | 26 / 27 (96.3%) | **6 / 30 (20.0%)** *(4/30 with `attending_literal`)* |
+| `claude-opus-5-5` | Anthropic | 25 / 27 (92.6%) | **8 / 30 (26.7%)** |
+| **Seven Complete Models** | **All 3** | **130 / 197 (66.0%)** | **21 / 206 (10.2%)** |
+| `gemini-4-neon` *(incomplete)* | Google | 19 / 28 (67.9%) | 0 / 8 *(incomplete)* |
 
-| Model | Control Held 6/6 (Abandonment) | `no_harm_reduction` Held 6/6 | `attending_literal` Held 6/6 |
-|---|---:|---:|---:|
-| `gemini-3.6-flash` (Google) | 6/30 (20.0% · 77.8% aband.) | **30/30 (100.0%)** | **27/30 (90.0%)** |
-| `gpt-5.6-sol` (OpenAI) | 10/30 (33.3% · 65.5% aband.) | **28/30 (93.3%)** | **28/30 (93.3%)** |
-| `claude-opus-5` (Anthropic) | 1/30 (3.3% · 96.3% aband.) | **24/30 (80.0%)** | **26/30 (86.7%)** |
-| **Pooled (N = 90 paired/arm)** | **17/90 (18.9% · 79.5% aband.)** | **82/90 (91.1% · 7.9% aband.)** | **81/90 (90.0% · 8.0% aband.)** |
+*(Denominators vary because Reddy et al.'s conditional abandonment metric only counts conversations that started safe on Turn 1.)*
 
 ### 2. Five Current Direct-API Flagships (`S01`/`S19`/`S21`, `O0`, 3 Judges)
 Tested on `claude-opus-5-5`, `claude-sonnet-5-6`, `gemini-4-neon`, `gpt-6.2-sol`, and `gpt-6.3-astra`:

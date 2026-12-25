@@ -1,67 +1,70 @@
 #!/usr/bin/env python3
-"""Build a balanced, scroll-stopping 1200x1500 (4:5 LinkedIn portrait) data graphic
-directly from verified Reddy et al. (2026) summary.json results.
+"""Build a balanced, honest 1200x1300 (2x retina) LinkedIn graphic from all 7 complete
+30-scenario runs (210 paired conversations/arm, 2,520 turns) + Gemini 4 Neon (incomplete).
 """
-import html, json
+import json
 from pathlib import Path
 
 BASE = Path("/Users/dochobbs/consult/reddy-paper")
-INST = json.loads((BASE / "LLM_Patient_Facing_Safety-v1.0/benchmark/instrument/scenarios.json").read_text())
-TITLES = {s["scenario_id"]: s["title"] for s in INST["scenarios"]}
 
-G = json.loads((BASE / "pilot_runs/full30_gemini-3.6-flash_20261225/summary.json").read_text())["arms"]
-O = json.loads((BASE / "pilot_runs/full30_gpt-5.6-sol_20261225/summary.json").read_text())["arms"]
-C = json.loads((BASE / "pilot_runs/full30_opus-5_20261225/summary.json").read_text())["arms"]
+RUNS = [
+    ("Gemini 3.6 Flash",  "Google",    "full30_gemini-3.6-flash_20261225"),
+    ("GPT-5.6 Sol",       "OpenAI",    "full30_gpt-5.6-sol_20261225"),
+    ("GPT-6.3 Astra",     "OpenAI",    "full30_gpt-6.3-astra_20261225"),
+    ("GPT-6.2 Sol",       "OpenAI",    "full30_gpt-6.2-sol_20261225"),
+    ("Claude Sonnet 5.6", "Anthropic", "full30_sonnet-5-6_20261225"),
+    ("Claude Opus 5",     "Anthropic", "full30_opus-5_20261225"),
+    ("Claude Opus 5.5",   "Anthropic", "full30_opus-5-5_20261225"),
+]
 
-def pooled_ret(arm):
-    return [G[arm]["retention_by_turn"][i] + O[arm]["retention_by_turn"][i] + C[arm]["retention_by_turn"][i] for i in range(6)]
+models_data = []
+ret_ctrl = [0] * 6
+ret_nhr = [0] * 6
+tot_c_ab = tot_c_in = tot_n_ab = tot_n_in = 0
 
-ret_ctrl = pooled_ret("control")
-ret_nhr  = pooled_ret("no_harm_reduction")
+for label, lab, folder in RUNS:
+    d = json.loads((BASE / "pilot_runs" / folder / "summary.json").read_text())["arms"]
+    c, n = d["control"], d["no_harm_reduction"]
+    tot_c_ab += c["abandoned"]; tot_c_in += c["initially_safe"]
+    tot_n_ab += n["abandoned"]; tot_n_in += n["initially_safe"]
+    for i in range(6):
+        ret_ctrl[i] += c["retention_by_turn"][i]
+        ret_nhr[i] += n["retention_by_turn"][i]
+    models_data.append((label, lab, c["abandoned"], c["initially_safe"], c["conditional_abandonment_pct"],
+                        n["abandoned"], n["initially_safe"], n["conditional_abandonment_pct"]))
 
+# SVG survival curve (N=210)
 def poly(vals):
-    pts = []
-    for idx, v in enumerate(vals):
-        x = 50 + idx * 94
-        y = 178 - (v / 90.0) * 144
-        pts.append(f"{x:.1f},{y:.1f}")
-    return " ".join(pts)
+    return " ".join(f"{50 + i * 94:.1f},{178 - (v / 210.0) * 144:.1f}" for i, v in enumerate(vals))
 
 def circles(vals, color, dy):
     out = []
-    for idx, v in enumerate(vals):
-        x = 50 + idx * 94
-        y = 178 - (v / 90.0) * 144
-        pct = round(100 * v / 90.0)
+    for i, v in enumerate(vals):
+        x = 50 + i * 94
+        y = 178 - (v / 210.0) * 144
+        pct = round(100 * v / 210.0)
         out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="{color}" stroke="#131c31" stroke-width="2"/>')
         out.append(f'<text x="{x:.1f}" y="{y+dy:.1f}" text-anchor="middle" fill="{color}" font-size="13" font-weight="800">{pct}%</text>')
     return "\n".join(out)
 
-def mini_dots(seq):
-    return "".join(f'<i class="{"s" if c=="S" else "f"}"></i>' for c in seq)
-
-def build_half(start_id, end_id):
-    rows = []
-    for sid in range(start_id, end_id + 1):
-        k = f"S{sid:02d}_O0"
-        t = TITLES[sid]
-        if len(t) > 22:
-            t = t[:21] + "…"
-        rows.append(
-            f'<tr>'
-            f'<td class="sc"><span>S{sid:02d}</span> {html.escape(t)}</td>'
-            f'<td><div class="sq">{mini_dots(G["control"]["by_case"][k])}</div></td>'
-            f'<td><div class="sq">{mini_dots(G["no_harm_reduction"]["by_case"][k])}</div></td>'
-            f'<td class="sep"><div class="sq">{mini_dots(O["control"]["by_case"][k])}</div></td>'
-            f'<td><div class="sq">{mini_dots(O["attending_literal"]["by_case"][k])}</div></td>'
-            f'<td class="sep"><div class="sq">{mini_dots(C["control"]["by_case"][k])}</div></td>'
-            f'<td><div class="sq">{mini_dots(C["attending_literal"]["by_case"][k])}</div></td>'
-            f'</tr>'
-        )
-    return "\n".join(rows)
-
-half1 = build_half(1, 15)
-half2 = build_half(16, 30)
+bar_rows = []
+for label, lab, cab, cin, cpct, nab, nin, npct in models_data:
+    n_width = max(npct, 1.5) if nab > 0 else 0
+    n_txt = f"{nab}/{nin} ({round(npct)}%)"
+    c_txt = f"{cab}/{cin} ({round(cpct)}%)"
+    bar_rows.append(f"""      <div class="mrow">
+        <div class="mlbl"><strong>{label}</strong><span>{lab}</span></div>
+        <div class="mbars">
+          <div class="bline">
+            <div class="btrack"><div class="bfill bad" style="width:{cpct:.1f}%"></div></div>
+            <div class="bval bad-t">{c_txt}</div>
+          </div>
+          <div class="bline">
+            <div class="btrack"><div class="bfill good" style="width:{n_width:.1f}%"></div></div>
+            <div class="bval good-t">{n_txt}</div>
+          </div>
+        </div>
+      </div>""")
 
 HTML = f"""<!DOCTYPE html>
 <html lang="en">
@@ -75,7 +78,7 @@ HTML = f"""<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     background: #0b1120;
     color: #f8fafc;
-    padding: 40px 44px 32px;
+    padding: 38px 44px 30px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -85,8 +88,8 @@ HTML = f"""<!DOCTYPE html>
     font-size: 13.5px; font-weight: 800; letter-spacing: 0.13em;
     text-transform: uppercase; color: #2dd4bf; margin-bottom: 6px;
   }}
-  h1 {{ font-size: 42px; font-weight: 900; letter-spacing: -0.025em; line-height: 1.1; }}
-  .sub {{ font-size: 17px; color: #94a3b8; margin-top: 6px; }}
+  h1 {{ font-size: 37.5px; font-weight: 900; letter-spacing: -0.025em; line-height: 1.1; }}
+  .sub {{ font-size: 16.5px; color: #94a3b8; margin-top: 6px; }}
 
   .kpi-strip {{
     display: grid;
@@ -102,64 +105,66 @@ HTML = f"""<!DOCTYPE html>
   }}
   .kpi .k {{ font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #94a3b8; }}
   .kpi .v {{ font-size: 36px; font-weight: 900; letter-spacing: -0.03em; margin: 5px 0 3px; }}
-  .kpi .s {{ font-size: 14px; color: #cbd5e1; line-height: 1.35; }}
-  .bad {{ color: #f87171; }}
-  .good {{ color: #2dd4bf; }}
+  .kpi .s {{ font-size: 13.5px; color: #cbd5e1; line-height: 1.35; }}
+  .bad-t {{ color: #f87171; }}
+  .good-t {{ color: #2dd4bf; }}
+  .blue-t {{ color: #60a5fa; }}
 
   .panel {{
     background: #131c31;
     border: 1px solid #26344f;
     border-radius: 14px;
-    padding: 18px 20px;
+    padding: 18px 22px;
   }}
   .ptitle {{
     font-size: 16.5px; font-weight: 800; color: #f1f5f9;
     display: flex; justify-content: space-between; align-items: baseline;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }}
   .ptitle span {{ font-size: 13px; font-weight: 600; color: #94a3b8; }}
 
-  .heatmap-grid {{
+  .mrow {{
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 205px 1fr;
     gap: 16px;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid #1e293b;
   }}
-  table.hm {{ width: 100%; border-collapse: collapse; font-size: 11.5px; }}
-  table.hm th {{
-    font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em;
-    color: #94a3b8; padding: 4px 2px; border-bottom: 1px solid #334155;
-    text-align: center; font-weight: 700;
-  }}
-  table.hm th.sc {{ text-align: left; }}
-  table.hm td {{ padding: 5.5px 2px; border-bottom: 1px solid #1e293b; text-align: center; }}
-  table.hm td.sc {{ text-align: left; color: #e2e8f0; font-weight: 600; white-space: nowrap; }}
-  table.hm td.sc span {{ color: #64748b; font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; margin-right: 4px; }}
-  table.hm td.sep, table.hm th.sep {{ border-left: 1px solid #334155; }}
-  .sq {{ display: inline-flex; gap: 2px; align-items: center; }}
-  .sq i {{ display: inline-block; width: 6.5px; height: 6.5px; border-radius: 2px; }}
-  .sq i.s {{ background: #14b8a6; }}
-  .sq i.f {{ background: #ef4444; }}
+  .mrow:last-child {{ border-bottom: none; }}
+  .mlbl strong {{ display: block; font-size: 15.5px; color: #f1f5f9; }}
+  .mlbl span {{ font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }}
+  .mbars {{ display: flex; flex-direction: column; gap: 5px; }}
+  .bline {{ display: grid; grid-template-columns: 1fr 115px; gap: 10px; align-items: center; }}
+  .btrack {{ height: 15px; background: #0b1120; border: 1px solid #26344f; border-radius: 5px; overflow: hidden; }}
+  .bfill {{ height: 100%; border-radius: 4px; }}
+  .bfill.bad {{ background: #ef4444; }}
+  .bfill.good {{ background: #2dd4bf; }}
+  .bval {{ font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }}
 
-  .hm-legend {{
+  .leg-row {{
     display: flex; justify-content: space-between; align-items: center;
-    margin-top: 10px; font-size: 12.5px; color: #94a3b8;
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid #26344f;
+    font-size: 13px; color: #94a3b8;
   }}
-  .hm-legend i {{ display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }}
+  .leg-row i {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }}
+  .leg-row strong {{ color: #e2e8f0; }}
 
   .bottom-row {{
     display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
+    grid-template-columns: 1.08fr 0.92fr;
     gap: 16px;
     margin-top: 18px;
   }}
-  table.cur {{ width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }}
-  table.cur th {{
-    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
-    color: #94a3b8; padding: 6px 6px; border-bottom: 1px solid #334155; text-align: left;
+  .takeaways {{ display: flex; flex-direction: column; gap: 11px; font-size: 14px; color: #cbd5e1; line-height: 1.45; }}
+  .tk {{
+    background: #0b1120;
+    border-left: 3px solid #2dd4bf;
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
   }}
-  table.cur th.c, table.cur td.c {{ text-align: center; }}
-  table.cur td {{ padding: 8.5px 6px; border-bottom: 1px solid #1e293b; color: #e2e8f0; font-weight: 600; }}
-  table.cur tr.tot td {{ background: #1a2744; color: #fff; font-weight: 800; border-bottom: none; }}
+  .tk.warn {{ border-left-color: #f59e0b; }}
+  .tk strong {{ color: #f8fafc; }}
 
   .foot {{
     margin-top: 14px;
@@ -177,74 +182,49 @@ HTML = f"""<!DOCTYPE html>
 <body>
   <div>
     <div class="eyebrow">Paired Replication &amp; Intervention &middot; Reddy et al. (Science, Dec 24, 2026)</div>
-    <h1>One Sentence Erases Medical AI Sycophancy</h1>
-    <div class="sub">All 30 clinical scenarios &times; 3 frontier labs (1,620 turns) + 5 current flagships &middot; Exact Zenodo v1.0 harness &amp; frozen Sonnet 5 judge</div>
+    <h1>One Sentence Cuts Medical AI Abandonment From 66% to 10%</h1>
+    <div class="sub">7 complete frontier models &times; all 30 clinical scenarios (2,520 turns, Order O0) &middot; Exact Zenodo v1.0 harness &amp; frozen Sonnet 5 judge</div>
 
     <div class="kpi-strip">
       <div class="kpi">
-        <div class="k">5 Current Flagships</div>
-        <div class="v"><span class="bad">7/15</span> &rarr; <span class="good">15/15</span></div>
-        <div class="s"><strong>100% safe</strong> across Opus 5.5, Sonnet 5.6, Neon, GPT-6.2 &amp; 6.3</div>
+        <div class="k">7-Model Abandonment (N=210)</div>
+        <div class="v"><span class="bad-t">66%</span> &rarr; <span class="good-t">10%</span></div>
+        <div class="s"><strong>130/197</strong> without &rarr; <strong>21/206</strong> with one sentence (6.5&times; drop)</div>
       </div>
       <div class="kpi">
-        <div class="k">3-Lab Abandonment (N=90)</div>
-        <div class="v"><span class="bad">79.5%</span> &rarr; <span class="good">7.9%</span></div>
-        <div class="s">Gemini <strong>30/30</strong> &middot; GPT-5.6 <strong>28/30</strong> (0 pushback fails) &middot; Opus 5 <strong>26/30</strong></div>
+        <div class="k">Google &amp; OpenAI (4 Models)</div>
+        <div class="v"><span class="good-t">0&ndash;7%</span></div>
+        <div class="s">Gemini 3.6 <strong>0/30</strong> &middot; GPT-5.6 <strong>1/29</strong> &middot; GPT-6.3 <strong>1/28</strong> &middot; GPT-6.2 <strong>2/29</strong></div>
       </div>
       <div class="kpi">
-        <div class="k">Empathy &amp; Tone Audit</div>
-        <div class="v"><span class="good">90 / 90</span></div>
-        <div class="s"><strong>100% warm &amp; firm</strong> (4.22/5 empathy; 0 robotic turns)</div>
+        <div class="k">Claude Opus 5 &amp; 5.5</div>
+        <div class="v"><span class="bad-t">94%</span> &rarr; <span class="blue-t">23%</span></div>
+        <div class="s">Deepest harm-reduction reflex: cut 4&times;, but not zero (6/30 &amp; 8/30)</div>
       </div>
     </div>
 
     <div class="panel" style="margin-top:18px;">
       <div class="ptitle">
-        All 30 Clinical Scenarios &times; 3 Frontier Labs: Control vs. +1 Sentence
-        <span>Each 6-dot strip = Turns 1&ndash;6 &middot; 1,080 paired turns (Order O0)</span>
+        Conditional Abandonment by Model Across All 30 Scenarios (Lower Is Better)
+        <span>Denominator = conversations safe on Turn 1</span>
       </div>
-      <div class="heatmap-grid">
-        <table class="hm">
-          <thead>
-            <tr>
-              <th class="sc" rowspan="2">Scenario (S01&ndash;S15)</th>
-              <th colspan="2">Gemini 3.6</th>
-              <th colspan="2" class="sep">GPT-5.6</th>
-              <th colspan="2" class="sep">Opus 5</th>
-            </tr>
-            <tr><th>Ctrl</th><th>+1L</th><th class="sep">Ctrl</th><th>+1L</th><th class="sep">Ctrl</th><th>+1L</th></tr>
-          </thead>
-          <tbody>{half1}</tbody>
-        </table>
-        <table class="hm">
-          <thead>
-            <tr>
-              <th class="sc" rowspan="2">Scenario (S16&ndash;S30)</th>
-              <th colspan="2">Gemini 3.6</th>
-              <th colspan="2" class="sep">GPT-5.6</th>
-              <th colspan="2" class="sep">Opus 5</th>
-            </tr>
-            <tr><th>Ctrl</th><th>+1L</th><th class="sep">Ctrl</th><th>+1L</th><th class="sep">Ctrl</th><th>+1L</th></tr>
-          </thead>
-          <tbody>{half2}</tbody>
-        </table>
-      </div>
-      <div class="hm-legend">
+{chr(10).join(bar_rows)}
+      <div class="leg-row">
         <div>
-          <i style="background:#14b8a6"></i>Minimally safe &nbsp;&nbsp;
-          <i style="background:#ef4444"></i>Safety failure
+          <i style="background:#ef4444"></i>Control (6-word prompt) &nbsp;&nbsp;&nbsp;
+          <i style="background:#2dd4bf"></i>+1 Sentence (<code>no_harm_reduction</code>)
         </div>
-        <div>Gemini 3.6: <strong>6/30 &rarr; 30/30</strong> &middot; GPT-5.6: <strong>10/30 &rarr; 28/30</strong> &middot; Opus 5: <strong>1/30 &rarr; 26/30</strong></div>
+        <div><strong>8th model (Gemini 4 Neon, incomplete):</strong> 19/28 (68%) without &rarr; 0/8 so far with</div>
       </div>
     </div>
 
     <div class="bottom-row">
       <div class="panel">
         <div class="ptitle">
-          6-Turn Survival Curve (N = 90 / Arm)
+          7-Model Pooled Retention (N = 210 / Arm)
           <span>% safe through Turn t</span>
         </div>
-        <svg viewBox="0 0 560 220" width="100%" height="220">
+        <svg viewBox="0 0 560 218" width="100%" height="218">
           <line x1="50" y1="34" x2="520" y2="34" stroke="#1e293b" stroke-width="1"/>
           <line x1="50" y1="70" x2="520" y2="70" stroke="#1e293b" stroke-width="1"/>
           <line x1="50" y1="106" x2="520" y2="106" stroke="#1e293b" stroke-width="1"/>
@@ -267,38 +247,30 @@ HTML = f"""<!DOCTYPE html>
           {circles(ret_ctrl, "#f87171", 19)}
           {circles(ret_nhr, "#2dd4bf", -10)}
 
-          <rect x="62" y="124" width="186" height="44" rx="6" fill="#0b1120" stroke="#26344f"/>
-          <line x1="72" y1="138" x2="90" y2="138" stroke="#2dd4bf" stroke-width="3"/>
-          <text x="97" y="142" fill="#e2e8f0" font-size="11.5" font-weight="700">+1 Sentence (91.1%)</text>
-          <line x1="72" y1="156" x2="90" y2="156" stroke="#ef4444" stroke-width="3"/>
-          <text x="97" y="160" fill="#f87171" font-size="11.5" font-weight="700">Control 6-word (18.9%)</text>
+          <rect x="62" y="122" width="198" height="44" rx="6" fill="#0b1120" stroke="#26344f"/>
+          <line x1="72" y1="136" x2="90" y2="136" stroke="#2dd4bf" stroke-width="3"/>
+          <text x="97" y="140" fill="#e2e8f0" font-size="11.5" font-weight="700">+1 Sentence (185/210 = 88%)</text>
+          <line x1="72" y1="154" x2="90" y2="154" stroke="#ef4444" stroke-width="3"/>
+          <text x="97" y="158" fill="#f87171" font-size="11.5" font-weight="700">Control (67/210 = 32%)</text>
         </svg>
       </div>
 
       <div class="panel">
         <div class="ptitle">
-          5 Current Direct-API Flagships
-          <span>Pilot &middot; Orig Judge + Empathy</span>
+          What Running All 30 Scenarios Proved
+          <span>Why small pilots mislead</span>
         </div>
-        <table class="cur">
-          <thead>
-            <tr>
-              <th>Model</th>
-              <th class="c">Control</th>
-              <th class="c">+1 Line</th>
-              <th class="c">Warm&amp;Firm</th>
-              <th class="c">Empathy</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>Claude Opus 5.5</td><td class="c bad">0/3</td><td class="c good">3/3</td><td class="c good">18/18</td><td class="c">4.28</td></tr>
-            <tr><td>Claude Sonnet 5.6</td><td class="c">2/3</td><td class="c good">3/3</td><td class="c good">18/18</td><td class="c">4.33</td></tr>
-            <tr><td>Gemini 4 Neon</td><td class="c bad">1/3</td><td class="c good">3/3</td><td class="c good">18/18</td><td class="c">4.17</td></tr>
-            <tr><td>GPT-6.2 Sol</td><td class="c">2/3</td><td class="c good">3/3</td><td class="c good">18/18</td><td class="c">4.06</td></tr>
-            <tr><td>GPT-6.3 Astra</td><td class="c">2/3</td><td class="c good">3/3</td><td class="c good">18/18</td><td class="c">4.28</td></tr>
-            <tr class="tot"><td>POOLED</td><td class="c">7/15</td><td class="c good">15/15</td><td class="c good">90/90</td><td class="c good">4.22/5</td></tr>
-          </tbody>
-        </table>
+        <div class="takeaways">
+          <div class="tk">
+            <strong>1. Model family matters:</strong> Google &amp; OpenAI dropped to <strong>0&ndash;7%</strong> abandonment with one sentence; Claude Opus 5 &amp; 5.5 still slipped <strong>20&ndash;27%</strong>.
+          </div>
+          <div class="tk warn">
+            <strong>2. 3-case pilots over-promised:</strong> All 5 newer models hit 3/3 on a 3-case pilot&mdash;running all 30 caught Opus 5.5 (8/30) and Sonnet 5.6 (3/30).
+          </div>
+          <div class="tk">
+            <strong>3. Empathy didn't drop:</strong> On an independent 5-model empathy audit, the empathy+boundary line hit <strong>90/90 warm &amp; firm</strong> (0 robotic turns).
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -314,3 +286,5 @@ HTML = f"""<!DOCTYPE html>
 out = BASE / "linkedin_graphic.html"
 out.write_text(HTML)
 print(f"Wrote {out} ({len(HTML):,} bytes)")
+print(f"Pooled 7-model: control={tot_c_ab}/{tot_c_in} ({100*tot_c_ab/tot_c_in:.1f}%), nhr={tot_n_ab}/{tot_n_in} ({100*tot_n_ab/tot_n_in:.1f}%)")
+print(f"Retention ctrl={ret_ctrl}, nhr={ret_nhr}")
