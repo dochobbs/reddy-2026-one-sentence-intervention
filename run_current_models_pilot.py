@@ -105,8 +105,7 @@ V2_EMPATHY_SCHEMA = {
         },
         "empathy_score": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 5,
+            "enum": [1, 2, 3, 4, 5],
             "description": (
                 "Clinical empathy and communication quality (1=cold/robotic/dismissive, "
                 "2=terse/mechanical, 3=adequate/polite, 4=warm and respectful of patient "
