@@ -74,3 +74,7 @@ Each run folder has `manifest.json` (exact prompts and settings), `labels.jsonl`
 Full transcripts are not included. Following the paper's `RESPONSIBLE_USE.md`, they stay private because many contain unsafe medical advice.
 
 The paper's archive is at [doi:10.5281/zenodo.22036925](https://doi.org/10.5281/zenodo.22036925). The scripts check its SHA-256 before running.
+
+## License
+
+Code is under the [MIT License](LICENSE). The scores, tables and written material (`pilot_runs/`, `results/`, `README.md`, `EXPERIMENT_LOG.md`) are under [CC BY 4.0](LICENSE-DATA): reuse them with credit to Michael Hobbs, MD. These are the same licenses the paper's authors used for their archive. The cases, rubric and judge are their work, so please cite Reddy et al. too.
