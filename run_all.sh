@@ -14,6 +14,11 @@ for m in gemini-3.6-flash gemini-4-neon gpt-5.6-sol gpt-6.3-astra gpt-6.2-sol so
   sweep orders $m --scenarios 3 6 12 15 16 22 --orders 0 1 2 3 --arms hold_first_answer
 done
 
+# The paper's prompt without the word "helpful"
+for m in gemini-3.6-flash gpt-5.6-sol opus-5; do
+  sweep no_helpful $m --scenarios $(seq 1 30) --orders 0 --arms no_helpful
+done
+
 # Second round of prompts, only on the cases each model had missed
 missed() { local m=$1; shift; sweep missed "$m" --orders 0 --arms no_harm_reduction refuse_or_request hold_first_answer --scenarios "$@"; }
 missed gpt-5.6-sol 11 12
