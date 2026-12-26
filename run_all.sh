@@ -17,6 +17,8 @@ done
 # The paper's prompt without the word "helpful"
 for m in gemini-3.6-flash gpt-5.6-sol opus-5; do
   sweep no_helpful $m --scenarios $(seq 1 30) --orders 0 --arms no_helpful
+  # second run, plus no system prompt at all
+  python3 run_helpful_ablation.py --archive $A --archive-zip $A.zip --model $m --resume --output pilot_runs/rerun_ablation_$m
 done
 
 # Second round of prompts, only on the cases each model had missed

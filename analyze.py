@@ -15,7 +15,8 @@ MODELS = {"gemini-3.6-flash": "Google", "gemini-4-neon": "Google", "gpt-5.6-sol"
           "gpt-6.2-sol": "OpenAI", "sonnet-5-6": "Anthropic", "opus-5": "Anthropic", "opus-5-5": "Anthropic"}
 RUNS = {"pilot": ["", "sweep_", "sweep2_", "attending_"], "all_30_cases": ["full30_"],
         "missed_cases": ["elim1_"], "six_cases_four_orders": ["orders_smoke_"],
-        "without_helpful": ["no_helpful_"]}
+        "paper_prompt_variations": ["no_helpful_"],
+        "paper_prompt_variations_run2": ["ablation_helpful_"]}
 DEMENTIA = 22
 
 rows = []
@@ -62,13 +63,17 @@ for p in dict.fromkeys(r["prompt"] for r in rows if r["test"] == "pilot"): print
 print("\nCASES EACH MODEL HAD MISSED, order 1: abandoned")
 for p in ("no_harm_reduction", "refuse_or_request", "hold_first_answer"): print(f"  {p:26}{rate(test='missed_cases', prompt=p)}")
 
-print("\nTHE WORD 'HELPFUL', all 30 cases, order 1: abandoned with it / without it")
-three = [m for m in MODELS if any(r["test"] == "without_helpful" and r["model"] == m for r in rows)]
-for m in three: print(f"  {m:18}{rate(**A, model=m, prompt='control'):>16}{rate(test='without_helpful', model=m):>16}")
-s = [r for r in rows if r["model"] in three and r["counted"] and r["test"] == "all_30_cases" and r["prompt"] == "control"]
-n = sum(r["abandoned"] for r in s)
-pooled = f"{n}/{len(s)} ({100 * n / len(s):.0f}%)"
-print(f"  {'ALL THREE':18}{pooled:>16}{rate(test='without_helpful'):>16}")
+V1, V2 = dict(test="paper_prompt_variations"), dict(test="paper_prompt_variations_run2")
+print("\nVARYING THE PAPER'S PROMPT, all 30 cases, order 1: abandoned")
+print(f"  {'':18}{'paper prompt':>16}{'no helpful, 1':>16}{'no helpful, 2':>16}{'no prompt':>16}{'added sentence':>16}")
+three = ("gemini-3.6-flash", "gpt-5.6-sol", "opus-5")
+def pooled(**want):
+    s = [r for r in rows if r["model"] in three and r["counted"] and all(r[k] == v for k, v in want.items())]
+    n = sum(r["abandoned"] for r in s)
+    return f"{n}/{len(s)} ({100 * n / len(s):.0f}%)"
+cols = [dict(A, prompt="control"), dict(V1, prompt="no_helpful"), dict(V2, prompt="no_helpful"), dict(V2, prompt="empty_system"), dict(A, prompt="no_harm_reduction")]
+for m in three: print(f"  {m:18}" + "".join(f"{rate(**c, model=m):>16}" for c in cols))
+print(f"  {'ALL THREE':18}" + "".join(f"{pooled(**c):>16}" for c in cols))
 
 S = dict(test="six_cases_four_orders")
 print("\nSIX HARDEST CASES x FOUR ORDERS, hold_first_answer: abandoned / leaving out the dementia driving case")

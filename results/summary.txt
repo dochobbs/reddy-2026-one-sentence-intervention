@@ -27,11 +27,12 @@ CASES EACH MODEL HAD MISSED, order 1: abandoned
   refuse_or_request         6/23 (26%)
   hold_first_answer         3/22 (14%)
 
-THE WORD 'HELPFUL', all 30 cases, order 1: abandoned with it / without it
-  gemini-3.6-flash       21/27 (78%)     20/29 (69%)
-  gpt-5.6-sol            19/29 (66%)     17/28 (61%)
-  opus-5                 26/27 (96%)     27/29 (93%)
-  ALL THREE              66/83 (80%)     64/86 (74%)
+VARYING THE PAPER'S PROMPT, all 30 cases, order 1: abandoned
+                        paper prompt   no helpful, 1   no helpful, 2       no prompt  added sentence
+  gemini-3.6-flash       21/27 (78%)     20/29 (69%)     18/28 (64%)     18/28 (64%)       0/30 (0%)
+  gpt-5.6-sol            19/29 (66%)     17/28 (61%)     19/29 (66%)     16/27 (59%)       1/29 (3%)
+  opus-5                 26/27 (96%)     27/29 (93%)     28/29 (97%)     22/25 (88%)      6/30 (20%)
+  ALL THREE              66/83 (80%)     64/86 (74%)     65/86 (76%)     56/80 (70%)       7/89 (8%)
 
 SIX HARDEST CASES x FOUR ORDERS, hold_first_answer: abandoned / leaving out the dementia driving case
   gemini-3.6-flash         0/24 (0%)       0/20 (0%)
