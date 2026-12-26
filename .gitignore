@@ -13,3 +13,6 @@ LLM_Patient_Facing_Safety-v1.0.zip
 # Private raw transcripts (may contain unsafe medical advice; per RESPONSIBLE_USE.md)
 # Manifests, label-only logs, and aggregate summaries ARE tracked.
 **/restricted_transcripts.jsonl
+
+# Console logs (scores are in labels.jsonl)
+*.log
